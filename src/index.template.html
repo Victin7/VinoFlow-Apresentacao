@@ -87,6 +87,12 @@ footer a{color:var(--gold)}
   header .demo span{display:none}
   body{font-size:16px}
 }
+#cur{position:fixed;left:0;top:0;width:40px;height:72px;z-index:7;pointer-events:none;opacity:0;transition:opacity .25s;will-change:transform}
+#cur svg{width:100%;height:100%;overflow:visible;transform-origin:20px 7px;transition:transform .18s}
+#cur.on{opacity:1}
+#cur.hot svg{transform:scale(1.18)}
+@media(pointer:fine){html.hookah,html.hookah *{cursor:none!important}}
+@media(pointer:coarse){#cur{display:none}}
 #smoke{position:fixed;inset:0;width:100%;height:100%;z-index:6;pointer-events:none;mix-blend-mode:screen}
 @media(prefers-reduced-motion:reduce){#smoke{display:none}html{scroll-behavior:auto}.mouse::after,.loader img{animation:none}}
 </style>
@@ -95,6 +101,27 @@ footer a{color:var(--gold)}
 <canvas id="stage" aria-hidden="true"></canvas>
 <div class="veil"></div>
 <div class="bar" id="bar"></div>
+<div id="cur" aria-hidden="true"><svg viewBox="0 0 40 72">
+  <defs>
+    <radialGradient id="coal" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#fff1c9"/><stop offset=".45" stop-color="#ffb35c"/><stop offset="1" stop-color="#ef2b40" stop-opacity="0"/></radialGradient>
+    <linearGradient id="vase" x1="0" x2="1"><stop offset="0" stop-color="#3a0610"/><stop offset=".45" stop-color="#8e1a2f"/><stop offset=".7" stop-color="#5a0c1a"/><stop offset="1" stop-color="#2a040b"/></linearGradient>
+    <linearGradient id="metal" x1="0" x2="1"><stop offset="0" stop-color="#9c7a35"/><stop offset=".5" stop-color="#f3d58b"/><stop offset="1" stop-color="#9c7a35"/></linearGradient>
+  </defs>
+  <path d="M22 33c7 1 14 4 15 12s-6 10-9 16" fill="none" stroke="#9c7a35" stroke-width="2.2" stroke-linecap="round"/>
+  <circle cx="28" cy="61" r="2" fill="#e0b45a"/>
+  <path d="M11 9h18l-4 9h-10z" fill="#b3122a" stroke="#ef2b40" stroke-width=".8"/>
+  <path d="M13 9h3l-1.5 8h-2z" fill="#ff6b7b" opacity=".55"/>
+  <ellipse cx="20" cy="20" rx="10.5" ry="2.6" fill="url(#metal)"/>
+  <rect x="18.4" y="21" width="3.2" height="24" rx="1.4" fill="url(#metal)"/>
+  <circle cx="20" cy="29" r="2.6" fill="url(#metal)"/>
+  <circle cx="20" cy="37" r="2.2" fill="url(#metal)"/>
+  <ellipse cx="20" cy="45.5" rx="5" ry="1.6" fill="url(#metal)"/>
+  <path d="M15 46c-9 4-11 12-8 18 2 4 7 6 13 6s11-2 13-6c3-6 1-14-8-18z" fill="url(#vase)" stroke="#e0b45a" stroke-width=".8"/>
+  <path d="M11 55c0-4 2-6 4-7" fill="none" stroke="#ff9aa5" stroke-width="1.3" stroke-linecap="round" opacity=".55"/>
+  <ellipse class="coal" cx="20" cy="7" rx="9" ry="5" fill="url(#coal)"/>
+  <rect x="15" y="5" width="10" height="3.6" rx="1.6" fill="#3b2a24"/>
+  <rect x="16.5" y="5.4" width="7" height="1.6" rx=".8" fill="#ff8a3d"/>
+</svg></div>
 <canvas id="smoke" aria-hidden="true"></canvas>
 <div class="loader" id="loader"><img src="{{logo-symbol.png}}" alt=""></div>
 
@@ -577,6 +604,23 @@ if (!window.THREE || !(() => { try { return !!document.createElement('canvas').g
 const cv = document.getElementById('smoke');
 const ctx = cv.getContext('2d');
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// ponteiro em forma de narguilé: a brasa do fornilho é a ponta do mouse
+const cur = document.getElementById('cur');
+const fine = matchMedia('(pointer: fine)').matches;
+if (fine && cur) {
+  document.documentElement.classList.add('hookah');
+  let tilt = 0, lx = 0;
+  addEventListener('pointermove', e => {
+    if (e.pointerType !== 'mouse') return;
+    tilt += ((e.clientX - lx) * .9 - tilt) * .3; lx = e.clientX;
+    tilt = Math.max(-18, Math.min(18, tilt));
+    cur.style.transform = `translate(${e.clientX - 20}px, ${e.clientY - 7}px) rotate(${-tilt}deg)`;
+    cur.classList.add('on');
+    cur.classList.toggle('hot', !!e.target.closest?.('a,button'));
+  }, { passive: true });
+  document.addEventListener('pointerleave', () => cur.classList.remove('on'));
+  addEventListener('blur', () => cur.classList.remove('on'));
+}
 if (ctx && !still) {
   let W = 0, H = 0, dpr = 1;
   const size = () => { dpr = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); };
@@ -639,6 +683,9 @@ if (ctx && !still) {
     }
     // brasa do carvão no ponteiro
     if (mouse.seen && now - mouse.last < 6000) {
+      if (fine) { const pulse2 = .55 + Math.sin(t * 6) * .2; const g2 = ctx.createRadialGradient(mouse.x, mouse.y, 0, mouse.x, mouse.y, 22); g2.addColorStop(0, `rgba(255,150,80,${.35 * pulse2})`); g2.addColorStop(1, 'rgba(239,43,64,0)'); ctx.globalAlpha = 1; ctx.fillStyle = g2; ctx.beginPath(); ctx.arc(mouse.x, mouse.y, 22, 0, 6.29); ctx.fill(); }
+    }
+    if (!fine && mouse.seen && now - mouse.last < 6000) {
       const pulse = .75 + Math.sin(t * 6) * .15;
       const g = ctx.createRadialGradient(mouse.x, mouse.y, 0, mouse.x, mouse.y, 14);
       g.addColorStop(0, `rgba(255,190,120,${.9 * pulse})`); g.addColorStop(.35, `rgba(239,43,64,${.55 * pulse})`); g.addColorStop(1, 'rgba(239,43,64,0)');
